@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add a song</title>
+<style>
+  :root { --bg:#1d1238; --panel:#2b1c52; --text:#f6f2ff; --accent:#ffd23f; --muted:#b9acd9; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:1rem; background:var(--bg); color:var(--text); font-family:system-ui,sans-serif; }
+  h1 { margin:0 0 1rem; color:var(--accent); }
+  main { display:grid; gap:1rem; grid-template-columns:2fr 1fr; }
+  @media (max-width:800px) { main { grid-template-columns:1fr; } }
+  .screen { aspect-ratio:16/9; background:#000; }
+  .screen iframe { width:100%; height:100%; }
+  form { display:grid; gap:.5rem; }
+  input, button { font:inherit; padding:.6rem; border-radius:6px; border:0; }
+  button { background:var(--accent); color:var(--bg); cursor:pointer; font-weight:600; }
+  li { background:var(--panel); padding:.6rem; margin-bottom:.4rem; display:flex; justify-content:space-between; gap:.5rem; border-radius:6px; }
+  ol { padding-left:1.2rem; }
+  #message { color:var(--muted); min-height:1.4em; }
+</style>
+</head>
+<body>
+<h1>Add a song</h1>
+<form id="search">
+  <input id="singer" placeholder="Your name" required>
+  <input id="q" placeholder="Song or artist" required>
+  <button>Search</button>
+</form>
+<p id="message" role="status"></p>
+<ol id="results"></ol>
+<script>
+const $ = id => document.getElementById(id);
+const say = text => { $('message').textContent = text; };
+
+$('search').onsubmit = async e => {
+  e.preventDefault();
+  say('Searching…');
+  $('results').replaceChildren();
+  try {
+    const res = await fetch('/api/search?q=' + encodeURIComponent($('q').value));
+    const data = await res.json();
+    if (!res.ok) return say(data.error);
+    say(data.length ? '' : 'No songs found. Try other words.');
+    $('results').replaceChildren(...data.map(song => {
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      const time = `${Math.floor(song.seconds / 60)}:${String(song.seconds % 60).padStart(2, '0')}`;
+      label.textContent = `${song.title} (${song.channel}, ${time})`;
+      const add = document.createElement('button');
+      add.textContent = 'Add';
+      add.onclick = () => addSong(song);
+      li.append(label, add);
+      return li;
+    }));
+  } catch (err) {
+    say("Couldn't reach the karaoke computer.");
+  }
+};
+
+async function addSong(song) {
+  const singer = $('singer').value.trim();
+  if (!singer) return say('Enter your name first.');
+  try {
+    const res = await fetch('/api/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ singer, id: song.id, title: song.title })
+    });
+    say(res.ok ? `Added ${song.title}.` : (await res.json()).error);
+  } catch (err) {
+    say("Couldn't reach the karaoke computer.");
+  }
+}
+</script>
+</body>
+</html>
