@@ -20,14 +20,17 @@ def search(text):
              "seconds": int(v.get("duration") or 0)} for v in json.loads(out)["entries"]]
 
 
+def find_video(video_id):
+    return next(CACHE.glob(f"*[[]{video_id}].mp4"), None)
+
+
 def download(item):
-    path = CACHE / f"{item['id']}.mp4"
-    if not path.exists():
+    if not find_video(item["id"]):
         subprocess.run(YTDLP + [
             "-f", "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]",
-            "--merge-output-format", "mp4", "-o", str(path),
+            "--merge-output-format", "mp4", "-o", str(CACHE / "%(title).150B [%(id)s].%(ext)s"),
             f"https://www.youtube.com/watch?v={item['id']}"])
-    item["status"] = "ready" if path.exists() else "failed"
+    item["status"] = "ready" if find_video(item["id"]) else "failed"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -79,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path in PAGES:
             self.send_file(HERE / PAGES[url.path], "text/html; charset=utf-8")
         elif match := re.fullmatch(r"/video/([\w-]{11})", url.path):
-            self.send_file(CACHE / f"{match[1]}.mp4", "video/mp4")
+            self.send_file(find_video(match[1]) or CACHE / "missing", "video/mp4")
         else:
             self.send(404, {"error": "Not found"})
 
