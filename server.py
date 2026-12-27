@@ -25,10 +25,15 @@ def find_video(video_id):
 
 
 def download(item):
-    if not find_video(item["id"]):
+    # Try yt-dlp's normal method first, then other YouTube player clients
+    for client in ("default", "android", "web_embedded"):
+        if find_video(item["id"]):
+            break
         subprocess.run(YTDLP + [
+            "--extractor-args", f"youtube:player_client={client}",
             "-f", "bv*[height<=720][vcodec^=avc1]+ba[ext=m4a]/b[ext=mp4]",
-            "--merge-output-format", "mp4", "-o", str(CACHE / "%(title).150B [%(id)s].%(ext)s"),
+            "--merge-output-format", "mp4",
+            "-o", str(CACHE / "%(title).150B [%(id)s].%(ext)s"),
             f"https://www.youtube.com/watch?v={item['id']}"])
     item["status"] = "ready" if find_video(item["id"]) else "failed"
 
